@@ -20,10 +20,6 @@ class AppState extends ChangeNotifier {
   static const _serverKey = 'school_server';
   static const _studentKey = 'school_student';
   static const _modeKey = 'school_mode';
-  static const _levelKey = 'school_login_level';
-  static const _levelChosenKey = 'school_login_level_chosen';
-  static const _rememberKey = 'school_remember';
-  static const _savedLoginKey = 'school_saved_login';
 
   late ApiClient api;
   AuthStatus status = AuthStatus.loading;
@@ -34,14 +30,6 @@ class AppState extends ChangeNotifier {
   String mode = 'family';
   String? sessionMessage;
 
-  /// Sign-in design to show: 'preprimary', 'primary' or 'secondary' (the section of the last user).
-  String? loginLevel;
-
-  /// True when the user picked the sign-in design on this phone (then sign-in does not change it).
-  bool loginLevelChosen = false;
-  bool rememberMe = true;
-  String savedLogin = '';
-
   // ------------------------------------------------------------------
   // Convenience getters on /me
   // ------------------------------------------------------------------
@@ -50,13 +38,6 @@ class AppState extends ChangeNotifier {
   bool get isStudent => roles.contains('student');
   bool get isTeacher => roles.contains('teacher');
   bool get isFamily => isParent || isStudent;
-
-  /// Bus attendant / driver who runs trips in the app (only when the school's plan has live bus tracking).
-  bool get isBusCrew => roles.contains('bus') && hasFeature('bus_live');
-
-  /// Bus staff without a parent, student or teacher role: the app opens on the bus trips
-  /// (which explain that live tracking is not in the plan when it is switched off).
-  bool get isBusOnly => roles.contains('bus') && !isFamily && !isTeacher;
   bool get canSwitchMode => isTeacher && isFamily;
   List<String> get features => List<String>.from(me['features'] ?? const []);
   bool hasFeature(String name) => features.contains(name);
@@ -92,10 +73,6 @@ class AppState extends ChangeNotifier {
     api.serverUrl = ApiClient.normalizeServer(prefs.getString(_serverKey) ?? defaultServerUrl);
     selectedStudentId = prefs.getInt(_studentKey);
     mode = prefs.getString(_modeKey) ?? 'family';
-    loginLevel = prefs.getString(_levelKey);
-    loginLevelChosen = prefs.getBool(_levelChosenKey) ?? false;
-    rememberMe = prefs.getBool(_rememberKey) ?? true;
-    savedLogin = prefs.getString(_savedLoginKey) ?? '';
     String? token;
     try {
       token = await _storage.read(key: _tokenKey);
@@ -133,10 +110,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Sign in. [role] ('parent', 'student' or 'teacher') is the role chosen on the sign-in screen:
-  /// the account must have it, and it decides which home screen opens. Without [remember] the
-  /// session ends when the app is closed.
-  Future<void> login(String login, String password, {String? role, bool remember = true}) async {
+  Future<void> login(String login, String password) async {
     final data = await api.post('/auth/login', {
       'login': login.trim(),
       'password': password,
@@ -145,76 +119,12 @@ class AppState extends ChangeNotifier {
       'app_version': appVersion,
     }) as Map<String, dynamic>;
     api.token = data['token'] as String;
+    await _storage.write(key: _tokenKey, value: api.token);
     me = Map<String, dynamic>.from(data['me'] as Map);
-    // bus staff sign in with the Teacher (staff) choice
-    final roleOk = role == null || roles.contains(role) || (role == 'teacher' && roles.contains('bus'));
-    if (!roleOk) {
-      final names = {'parent': 'Parent', 'student': 'Student', 'teacher': 'Teacher', 'bus': 'Teacher'};
-      final available = roles.where(names.containsKey).map((r) => names[r]).toSet().join(' or ');
-      try {
-        await api.post('/auth/logout');
-      } catch (_) {}
-      api.token = null;
-      me = {};
-      throw ApiException(available.isEmpty
-          ? 'This login has no access to the app. Ask the school office.'
-          : 'This is not a ${names[role]} login. Choose $available above.');
-    }
-    final prefs = await SharedPreferences.getInstance();
-    rememberMe = remember;
-    await prefs.setBool(_rememberKey, remember);
-    if (remember) {
-      savedLogin = login.trim();
-      await prefs.setString(_savedLoginKey, savedLogin);
-      await _storage.write(key: _tokenKey, value: api.token);
-    } else {
-      savedLogin = '';
-      await prefs.remove(_savedLoginKey);
-      try {
-        await _storage.delete(key: _tokenKey);
-      } catch (_) {}
-    }
     _fixSelection();
-    if (role == 'teacher' || (!isFamily && isTeacher)) {
-      mode = 'teacher';
-    } else if (role != null) {
-      mode = 'family';
-    }
-    await prefs.setString(_modeKey, mode);
-    await _rememberLevel();
+    if (!isFamily && isTeacher) mode = 'teacher';
     sessionMessage = null;
     status = AuthStatus.signedIn;
-    notifyListeners();
-  }
-
-  /// Section of the signed-in user, so the next sign-in screen uses the same design.
-  Future<void> _rememberLevel() async {
-    if (loginLevelChosen) return; // the user picked a design on this phone
-    String? level;
-    if (showTeacher) {
-      final teacher = me['teacher'] is Map ? me['teacher'] as Map : const {};
-      final levels = (teacher['levels'] as List? ?? const []).cast<String>();
-      if (levels.isNotEmpty) level = levels.contains('primary') ? 'primary' : levels.first;
-    } else {
-      level = selectedStudent?['level'] as String?;
-    }
-    if (level == null) return;
-    loginLevel = level;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString(_levelKey, level);
-  }
-
-  /// Sign-in design picked on the sign-in screen; null goes back to automatic.
-  Future<void> setLoginLevel(String? level) async {
-    final prefs = await SharedPreferences.getInstance();
-    loginLevel = level;
-    loginLevelChosen = level != null;
-    if (level == null) {
-      await prefs.remove(_levelKey);
-    } else {
-      await prefs.setString(_levelKey, level);
-    }
-    await prefs.setBool(_levelChosenKey, loginLevelChosen);
     notifyListeners();
   }
 
@@ -239,7 +149,6 @@ class AppState extends ChangeNotifier {
     selectedStudentId = id;
     final prefs = await SharedPreferences.getInstance();
     await prefs.setInt(_studentKey, id);
-    await _rememberLevel();
     notifyListeners();
   }
 

@@ -6,9 +6,6 @@ import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
 import 'home_shell.dart';
-import 'preprimary/diary_common.dart';
-import 'preprimary/diary_screen.dart';
-import 'preprimary/photos_screen.dart';
 import 'student/attendance_screen.dart';
 import 'student/exams_screen.dart';
 import 'student/fees_screen.dart';
@@ -18,8 +15,6 @@ import 'student/library_screen.dart';
 import 'student/student_profile_screen.dart';
 import 'student/timetable_screen.dart';
 import 'student/transport_screen.dart';
-import 'bus/bus_crew_screens.dart';
-import 'bus/bus_live_screen.dart';
 
 /// Home for parents and students: child switcher, key numbers and feature tiles.
 class FamilyHome extends StatelessWidget {
@@ -31,7 +26,6 @@ class FamilyHome extends StatelessWidget {
     final student = state.selectedStudent;
     if (student == null) {
       return Scaffold(
-      backgroundColor: Colors.transparent,
         body: Column(
           children: [
             const HomeHeader(subtitle: 'No student is linked to your account yet.'),
@@ -47,7 +41,6 @@ class FamilyHome extends StatelessWidget {
     }
     final id = student['id'] as int;
     return Scaffold(
-      backgroundColor: Colors.transparent,
       body: RefreshIndicator(
         onRefresh: () => state.refreshMe(),
         child: ListView(
@@ -84,20 +77,7 @@ class FamilyHome extends StatelessWidget {
 
   List<Widget> _tiles(BuildContext context, AppState state, int id) {
     void open(Widget page) => Navigator.push(context, MaterialPageRoute(builder: (_) => page));
-    final diary = diaryForStudent(state, state.selectedStudent);
     return [
-      if (diary)
-        FeatureTile(
-            icon: Icons.menu_book_rounded,
-            label: 'Daily Diary',
-            color: AppColors.rose,
-            onTap: () => open(DiaryScreen(studentId: id))),
-      if (state.hasFeature('photos'))
-        FeatureTile(
-            icon: Icons.photo_library_rounded,
-            label: 'Photos',
-            color: AppColors.pink,
-            onTap: () => open(AlbumsScreen(studentId: id))),
       if (state.hasFeature('attendance'))
         FeatureTile(
             icon: Icons.fact_check_rounded,
@@ -133,15 +113,7 @@ class FamilyHome extends StatelessWidget {
             icon: Icons.directions_bus_rounded,
             label: 'School Bus',
             color: AppColors.lime,
-            onTap: () => open(state.hasFeature('bus_live')
-                ? BusLiveScreen(studentId: id)
-                : TransportScreen(studentId: id))),
-      if (state.isBusCrew)
-        FeatureTile(
-            icon: Icons.share_location_rounded,
-            label: 'Run Bus Trip',
-            color: AppColors.teal,
-            onTap: () => open(const BusRoutesScreen())),
+            onTap: () => open(TransportScreen(studentId: id))),
       if (state.hasFeature('library'))
         FeatureTile(
             icon: Icons.menu_book_rounded, label: 'Library', color: AppColors.brown, onTap: () => open(LibraryScreen(studentId: id))),
@@ -238,7 +210,6 @@ class _HighlightsState extends State<_Highlights> {
       }
     }
 
-    final diary = diaryForStudent(state, state.selectedStudent);
     final results = await Future.wait([
       safe(api.get('/students/$studentId')),
       state.hasFeature('fees') ? safe(api.get('/students/$studentId/fees')) : Future.value(null),
@@ -246,15 +217,8 @@ class _HighlightsState extends State<_Highlights> {
       state.hasFeature('homework')
           ? safe(api.get('/students/$studentId/homework', query: {'status': 'pending', 'limit': '1'}))
           : Future.value(null),
-      diary ? safe(api.get('/students/$studentId/diary')) : Future.value(null),
     ]);
-    return {
-      'profile': results[0],
-      'fees': results[1],
-      'exams': results[2],
-      'homework': results[3],
-      'diary': results[4],
-    };
+    return {'profile': results[0], 'fees': results[1], 'exams': results[2], 'homework': results[3]};
   }
 
   @override
@@ -267,21 +231,6 @@ class _HighlightsState extends State<_Highlights> {
         }
         final data = snapshot.data!;
         final cards = <Widget>[];
-        final diaryData = data['diary'];
-        if (diaryData is Map && diaryData['diary'] is Map) {
-          final day = diaryData['diary'] as Map;
-          final entry = day['entry'] is Map ? day['entry'] as Map : const {};
-          final absent = entry['is_absent'] == true;
-          final mood = entry['mood'] as String?;
-          cards.add(StatCard(
-            label: 'Daily diary',
-            value: absent ? 'Absent' : '${moodEmoji[mood] ?? '📖'} ${moodLabels[mood] ?? 'New'}',
-            sub: fmtDate(day['date'], year: false),
-            icon: Icons.menu_book_rounded,
-            color: AppColors.rose,
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DiaryScreen(studentId: studentId))),
-          ));
-        }
         final profile = data['profile'];
         if (profile is Map && profile['attendance_rate'] != null) {
           cards.add(StatCard(
