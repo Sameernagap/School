@@ -6,7 +6,7 @@ on:
       server_url:
         description: "School server address the app starts with"
         required: true
-        default: "http://192.168.1.25:8069"
+        default: "https://sameerschool.duckdns.org"
   push:
     branches: [main]
 
@@ -69,7 +69,7 @@ jobs:
         env:
           SERVER_URL: ${{ github.event.inputs.server_url }}
         run: |
-          URL="${SERVER_URL:-http://192.168.1.25:8069}"
+          URL="${SERVER_URL:-https://sameerschool.duckdns.org}"
           flutter build apk --debug --dart-define=API_BASE_URL="$URL"
 
       - name: Upload APK
