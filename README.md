@@ -14,7 +14,7 @@ through the `school_api` module (`/api/v1`).
 
 ## 1. Create the project (once)
 
-Needs Flutter 3.22 or newer (`flutter --version`).
+Needs Flutter 3.29 or newer (`flutter --version`).
 
 ```bash
 unzip school_app.zip && cd school_app
@@ -117,6 +117,23 @@ screen. With the app open, a banner shows at the bottom instead.
 
 Building locally instead: put google-services.json in `android/app/` and add the
 `com.google.gms.google-services` Gradle plugin (or run `flutterfire configure`).
+
+## 4b. Fingerprint / face unlock
+
+After a password sign-in with "Remember me", the app asks once: "Unlock with fingerprint?".
+When it is on, the app opens with the phone's fingerprint / face prompt (the phone PIN also works)
+and locks again after 2 minutes in the background (`lockAfter` in `lib/screens/lock_screen.dart`).
+"Sign in with password instead" on the lock screen signs out. Profile has the on/off switch.
+
+Android setup (the GitHub workflow does this by itself; do it by hand when building on your PC
+after `flutter create`):
+
+* `android/app/src/main/kotlin/.../MainActivity.kt`: `class MainActivity : FlutterFragmentActivity()`
+  with `import io.flutter.embedding.android.FlutterFragmentActivity`
+* `AndroidManifest.xml`: `<uses-permission android:name="android.permission.USE_BIOMETRIC"/>`
+* `res/values/styles.xml` (and `values-night`): LaunchTheme and NormalTheme parent
+  `Theme.AppCompat.Light.NoActionBar`, plus `implementation("androidx.appcompat:appcompat:1.7.0")`
+  in `android/app/build.gradle.kts`
 
 ## 5. Release builds
 

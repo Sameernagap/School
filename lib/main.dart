@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'config.dart';
 import 'push/push_service.dart';
 import 'screens/home_shell.dart';
+import 'screens/lock_screen.dart';
 import 'screens/login_screen.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
@@ -32,6 +33,8 @@ class SchoolApp extends StatelessWidget {
       navigatorKey: PushService.instance.navigatorKey,
       scaffoldMessengerKey: PushService.instance.messengerKey,
       theme: buildTheme(),
+      // fingerprint lock covers every screen (and keeps them where they were underneath)
+      builder: (context, child) => AppLockGate(child: child ?? const SizedBox.shrink()),
       home: const _Root(),
     );
   }

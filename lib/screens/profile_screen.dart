@@ -5,6 +5,7 @@ import '../config.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import 'lock_screen.dart';
 
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
@@ -58,6 +59,7 @@ class ProfileScreen extends StatelessWidget {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
+                const BiometricSwitchTile(),
                 ListTile(
                   leading: const Icon(Icons.lock_reset, color: AppColors.indigo),
                   title: const Text('Change password'),

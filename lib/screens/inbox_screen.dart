@@ -5,7 +5,10 @@ import '../state/app_state.dart';
 import '../theme.dart';
 import '../utils/format.dart';
 import '../widgets/common.dart';
+import 'calendar_screen.dart';
 import 'notices_screen.dart';
+import 'preprimary/diary_screen.dart';
+import 'preprimary/photos_screen.dart';
 import 'student/attendance_screen.dart';
 import 'student/exams_screen.dart';
 import 'student/fees_screen.dart';
@@ -13,6 +16,7 @@ import 'student/homework_screen.dart';
 import 'student/leaves_screen.dart';
 import 'student/library_screen.dart';
 import 'student/transport_screen.dart';
+import 'bus/bus_live_screen.dart';
 import 'staff/staff_leave_screen.dart';
 import 'teacher/leave_approvals_screen.dart';
 
@@ -26,6 +30,9 @@ const categoryColors = {
   'library': AppColors.brown,
   'transport': AppColors.lime,
   'staff': AppColors.violet,
+  'diary': AppColors.rose,
+  'photos': AppColors.pink,
+  'calendar': AppColors.violet,
   'general': AppColors.indigo,
 };
 
@@ -39,6 +46,9 @@ const categoryIcons = {
   'library': Icons.menu_book_rounded,
   'transport': Icons.directions_bus_rounded,
   'staff': Icons.beach_access_rounded,
+  'diary': Icons.menu_book_rounded,
+  'photos': Icons.photo_library_rounded,
+  'calendar': Icons.calendar_month_rounded,
   'general': Icons.notifications_rounded,
 };
 
@@ -72,10 +82,25 @@ bool openNotificationTarget(BuildContext context, Map n) {
       if (studentId != null) page = LibraryScreen(studentId: studentId);
       break;
     case 'transport':
-      if (studentId != null) page = TransportScreen(studentId: studentId);
+      if (studentId != null) {
+        page = context.read<AppState>().hasFeature('bus_live')
+            ? BusLiveScreen(studentId: studentId)
+            : TransportScreen(studentId: studentId);
+      }
       break;
     case 'staff':
       page = const StaffLeaveScreen();
+      break;
+    case 'diary':
+      if (studentId != null) page = DiaryScreen(studentId: studentId);
+      break;
+    case 'calendar':
+      page = const CalendarScreen();
+      break;
+    case 'photos':
+      if (studentId != null) {
+        page = resId != null ? AlbumScreen(studentId: studentId, albumId: resId) : AlbumsScreen(studentId: studentId);
+      }
       break;
   }
   if (page == null) return false;
